@@ -27,7 +27,7 @@ Die Adresse des Webhooks steht in den Einstellungen des Panels. Sie nimmt aus de
 curl -X POST -H "Content-Type: application/json" -d '{"caller_number": "+43 660 0000000"}' http://homeassistant.local:8123/api/webhook/DEINE_ID
 ```
 
-Meldet die Telefonanlage auch das Ende eines Anrufs (z. B. `call_completed`), wird das erkannt. Bei UniFi Talk den Webhook mit POST anlegen. Hat der Anrufer eine offene Reservierung, erscheint im Panel eine Meldung, aus der sie sich direkt öffnen und ändern lässt. Mit dem Testanruf in den Einstellungen lässt sich alles ohne Telefon ausprobieren.
+Meldet die Telefonanlage auch das Ende eines Anrufs (z. B. `call_completed`), wird das erkannt. Bei UniFi Talk den Webhook mit POST anlegen. Damit interne Gespräche nicht stören, lassen sich die angerufenen Nummern (`dialed_number`) festlegen, bei denen reagiert wird. Hat der Anrufer eine offene Reservierung, erscheint im Panel eine Meldung, aus der sie sich direkt öffnen und ändern lässt. Mit dem Testanruf in den Einstellungen lässt sich alles ohne Telefon ausprobieren.
 
 ## Automationen
 

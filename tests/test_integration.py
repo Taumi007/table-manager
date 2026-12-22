@@ -154,6 +154,29 @@ async def test_call_ends(hass, entry, hass_client_no_auth):
     assert tm.call is None
 
 
+async def test_dialed_filter(hass, entry, ws, hass_client_no_auth):
+    client, tm = await hass_client_no_auth(), entry.runtime_data
+    assert tm.config["call"]["dialed"] == []
+    config = {**tm.config, "call": {**tm.config["call"], "dialed": ["+43 5552 000000"]}}
+    assert (await ws("config", config=config))["success"]
+    events = async_capture_events(hass, "table_manager_call")
+
+    async def send(event, call_id, caller, dialed):
+        await client.post("/api/webhook/hook", json={"event": event, "call_id": call_id, "direction": "in", "caller_number": caller, "dialed_number": dialed})
+
+    await send("call_started", "a", "+436600000000", "0002")  # internal
+    assert tm.call is None and tm.last_ignored and not events
+    await send("call_started", "b", "+436600000000", "+435552000000")
+    assert tm.call["tel"] == "+436600000000" and not tm.last_ignored
+    await send("call_started", "c", "+436601111111", "0003")
+    await send("call_completed", "c", "+436601111111", "0003")
+    assert tm.call["id"] == "b" and not tm.call["ended"]
+    await send("call_completed", "b", "+436600000000", "+435552000000")
+    assert tm.call["ended"]
+    bad = {**tm.config, "call": {**tm.config["call"], "dialed": ["abc"]}}
+    assert not (await ws("config", config=bad))["success"]
+
+
 async def test_call_event(hass, entry, ws, hass_client_no_auth):
     events = async_capture_events(hass, "table_manager_call")
     await ws("save", reservations=[booking(tel="0660 0000000")])

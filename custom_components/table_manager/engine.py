@@ -84,6 +84,8 @@ CONFIG = vol.Schema({
     vol.Optional("call", default=dict): vol.Schema({
         vol.Optional("minutes", default=5): _int(1, 60),
         vol.Optional("field", default=""): vol.All(str, vol.Strip, vol.Length(max=100)),
+        # only calls to these numbers count; empty: all calls
+        vol.Optional("dialed", default=list): vol.All([vol.All(str, vol.Strip, vol.Match(r"^[+\d\s()/.\-]*\d[+\d\s()/.\-]*$"), vol.Length(max=30))], vol.Length(max=20)),
     }, extra=vol.REMOVE_EXTRA),
     vol.Optional("keep_days", default=90): _int(1, 3650),
 }, extra=vol.REMOVE_EXTRA)
@@ -217,6 +219,38 @@ def same_phone(one: Any, two: Any) -> bool:
     """Compare numbers regardless of notation and country code (like samePhone in logic.js)."""
     a, b = (re.sub(r"\D", "", str(x or "")) for x in (one, two))
     return len(a) > 5 and len(b) > 5 and (a == b or (len(a) > 8 and len(b) > 8 and a[-9:] == b[-9:]))
+
+
+_DIALED = re.compile(r"callee|called|^to$|^to_|dest|dialed|^did", re.I)
+_NOT_DIALED = re.compile(r"name|time|date|(^|_)id$|uuid", re.I)
+
+
+def dialed_numbers(payload: Any) -> list[str]:
+    """Called numbers in a payload; extensions such as 0002 count, too."""
+    out = []
+    for path, value in _walk(payload):
+        if isinstance(value, bool) or not isinstance(value, (str, int)):
+            continue
+        if any(_DIALED.search(part) for part in path) and not _NOT_DIALED.search(path[-1]):
+            text = re.sub(r"^(sip|tel):", "", str(value).strip(), flags=re.I).split("@")[0].strip()
+            if re.fullmatch(r"\+?[\d\s()/.\-]{1,30}", text) and re.search(r"\d", text):
+                out.append(text)
+    return out
+
+
+def dialed_matches(payload: Any, wanted: list[str]) -> bool:
+    """Whether one of the wanted numbers was called. +43 5552 1234, 0043 5552 1234 and 05552 1234 are the same."""
+    if not wanted:
+        return True
+    for number in dialed_numbers(payload):
+        for want in wanted:
+            a, b = re.sub(r"\D", "", number), re.sub(r"\D", "", want)
+            if a == b:
+                return True
+            a, b = sorted((a.lstrip("0"), b.lstrip("0")), key=len)
+            if len(a) >= 6 and b.endswith(a):
+                return True
+    return False
 
 
 _STATE_KEYS = {"event", "event_type", "type", "state", "status", "call_state", "call_status"}

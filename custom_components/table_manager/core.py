@@ -42,6 +42,7 @@ class TableManager:
         self.hours: dict[str, Any] = {"days": {}, "error": None}
         self.call: dict[str, Any] | None = None
         self.last_webhook: str | None = None
+        self.last_ignored = False  # last webhook was a call to another number
         self._last_call_id: str | None = None
         self._hours_at = 0.0
         self._listeners: set[Callable[[set[str]], None]] = set()

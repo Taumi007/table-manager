@@ -33,8 +33,9 @@ async def async_handle(hass: HomeAssistant, webhook_id: str, request: web.Reques
     tm.last_webhook = json.dumps(payload, ensure_ascii=False, indent=1)[:4000]
     number = engine.caller_number(payload, tm.config["call"]["field"])
     call_id, ended = engine.call_info(payload)
+    tm.last_ignored = not engine.dialed_matches(payload, tm.config["call"]["dialed"])
     if ended:
-        tm.end_call(number, call_id)
-    elif number:
+        tm.end_call(number, call_id)  # only ends the call that is shown
+    elif number and not tm.last_ignored:
         tm.set_call(number, call_id)
     return web.Response(status=200)

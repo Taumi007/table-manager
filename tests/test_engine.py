@@ -78,3 +78,19 @@ def test_caller_field():
 ])
 def test_call_info(payload, info):
     assert engine.call_info(payload) == info
+
+
+@pytest.mark.parametrize(("dialed", "wanted", "match"), [
+    ("+4355521234", [], True),
+    ("+4355521234", ["05552 1234"], True),
+    ("0043 5552 1234", ["+43 5552 1234"], True),
+    ("+4355521234", ["+43 5552 1235", "+43 5552 1234"], True),
+    ("+4355521235", ["+43 5552 1234"], False),
+    ("0002", ["+43 5552 1234"], False),
+    ("0002", ["0002"], True),
+    ("0002", ["2", "10002"], False),
+    ("", ["+43 5552 1234"], False),
+])
+def test_dialed(dialed, wanted, match):
+    payload = {"event": "call_started", "call_id": "4355521234", "caller_number": "+4355521234", "dialed_number": dialed}
+    assert engine.dialed_matches(payload, wanted) is match

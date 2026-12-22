@@ -124,4 +124,4 @@ async def ws_webhook(hass, connection, msg) -> None:
     """Path of the caller webhook and what it received last (to set it up)."""
     tm = get_manager(hass)
     entry = hass.config_entries.async_entries(DOMAIN)[0]
-    connection.send_result(msg["id"], {"path": webhook.async_generate_path(entry.data["webhook_id"]), "last": tm.last_webhook})
+    connection.send_result(msg["id"], {"path": webhook.async_generate_path(entry.data["webhook_id"]), "last": tm.last_webhook, "ignored": tm.last_ignored})

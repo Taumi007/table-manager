@@ -39,7 +39,7 @@ export function settings(p) {
     booking: () => `<div class="card"><h2>Aufenthaltsdauer</h2><p class="sm mut">Vorgabe je Gruppengröße, bei jeder Reservierung änderbar.</p>${C.dur.map(([n, m], i) => `<div class="li"><span class="gr">${i === C.dur.length - 1 ? `ab ${(C.dur[i - 1]?.[0] || 0) + 1}` : `${(C.dur[i - 1]?.[0] || 0) + 1} bis ${n}`} Personen</span>${step("sdur", dur(m), `data-i="${i}"`)}</div>`).join("")}<div class="li"><span class="gr">Puffer zwischen zwei Gästen</span>${step("sbuf", C.buf + " min")}</div></div><div class="card"><h2>Wünsche</h2><label class="fl">Auswahl beim Reservieren, mit Komma getrennt<input data-s="wishes" value="${esc(C.wishes.join(", "))}"></label></div>`,
     rooms: () => `<div class="card"><h2>Räume und Saison</h2>${C.rooms.map((r) => `<label class="li"><input type="checkbox" data-s="room" data-v="${esc(r.id)}" ${r.on ? "checked" : ""}><span class="gr">${esc(r.name)}</span><span class="sm mut">${C.tables.filter((t) => t.room === r.id).length} Tische · ${C.tables.filter((t) => t.room === r.id).reduce((s, t) => s + t.seats, 0)} Plätze</span></label>`).join("")}<div class="row" style="margin-top:10px"><button class="b" data-a="sedit">${I("ed")}Tische im Grundriss bearbeiten</button></div></div>`,
     combos: () => `<div class="card"><h2>Kombinationen</h2><p class="sm mut">Nachbartische werden im Grundriss verbunden. Hier lässt sich die Personenzahl anpassen, wenn alle zusammenstehen.</p>${C.combos.map((c, i) => `<div class="li"><span class="gr"><b>${esc(p.book.names(c.t))}</b>${c.name ? " · " + esc(c.name) : ""}<br><span class="sm mut">${c.all ? "nur alle zusammen" : "beliebige Nachbarn"}</span></span>${step("scombo", (c.max || p.book.seats(c.t)) + " P", `data-i="${i}"`)}<button class="b" data-a="scdel" data-v="${i}" aria-label="Kombination löschen">${I("bin")}</button></div>`).join("")}<div class="row" style="margin-top:10px"><button class="b" data-a="scnew">${I("plus")}Tafel aus bestimmten Tischen</button></div></div>`,
-    call: () => `<div class="card"><h2>Anrufer erkennen</h2><p class="sm mut">Die Telefonanlage meldet die Nummer des Anrufers an diese Adresse (JSON, Formular oder URL-Parameter, nur aus dem lokalen Netz):</p><div class="url">${p.hook.path ? esc(location.origin + p.hook.path) : "…"}</div><div class="li" style="border:0;margin-top:8px"><span class="gr">Nummer übernehmen, wenn der Anruf höchstens so alt ist</span>${step("scall", C.call.minutes + " min")}</div><label class="fl">Feld mit der Nummer (leer: automatisch erkennen)<input data-s="field" value="${esc(C.call.field)}" placeholder="z. B. caller.number"></label><div class="row" style="margin-bottom:8px"><h3 class="gr" style="margin:0">Zuletzt empfangen</h3><button class="b" data-a="shook">Aktualisieren</button></div><pre class="raw">${p.hook.last ? esc(p.hook.last) : "Noch nichts"}</pre></div>${simulator(p)}`,
+    call: () => `<div class="card"><h2>Anrufer erkennen</h2><p class="sm mut">Die Telefonanlage meldet die Nummer des Anrufers an diese Adresse (JSON, Formular oder URL-Parameter, nur aus dem lokalen Netz):</p><div class="url">${p.hook.path ? esc(location.origin + p.hook.path) : "…"}</div><div class="li" style="border:0;margin-top:8px"><span class="gr">Nummer übernehmen, wenn der Anruf höchstens so alt ist</span>${step("scall", C.call.minutes + " min")}</div><label class="fl">Feld mit der Nummer (leer: automatisch erkennen)<input data-s="field" value="${esc(C.call.field)}" placeholder="z. B. caller.number"></label><label class="fl">Nur Anrufe an diese Nummern (mit Komma getrennt, leer: alle)<input data-s="dialed" inputmode="tel" value="${esc((C.call.dialed || []).join(", "))}" placeholder="z. B. +43 5552 000000"></label><p class="sm mut">Verglichen wird mit der angerufenen Nummer (bei UniFi Talk <b>dialed_number</b>). Interne Gespräche an andere Nummern werden dann ignoriert.</p><div class="row" style="margin-bottom:8px"><h3 class="gr" style="margin:0">Zuletzt empfangen</h3><button class="b" data-a="shook">Aktualisieren</button></div><pre class="raw">${p.hook.last ? esc(p.hook.last) : "Noch nichts"}</pre>${p.hook.last && p.hook.ignored ? '<div class="al">Nicht übernommen: Die angerufene Nummer steht nicht in der Liste.</div>' : ""}</div>${simulator(p)}`,
     data: () => `<div class="card"><h2>Export und Import</h2><p class="sm mut">Reservierungen enthalten Namen und Telefonnummern.</p><div class="row"><button class="b" data-a="sexp" data-v="config">Tische exportieren</button><button class="b" data-a="sexp" data-v="all">Alles exportieren</button><button class="b" data-a="simp">Importieren</button><input id="file" type="file" accept=".json,application/json" data-s="file" hidden></div></div><div class="card"><h2>Datenschutz</h2><div class="li" style="border:0"><span class="gr">Vergangene Reservierungen löschen nach</span>${step("skeep", C.keep_days + " Tagen")}</div></div>`,
   };
   const cur = pages[p.S.se] ? p.S.se : "rooms";
@@ -55,7 +55,7 @@ function simulator(p) {
 }
 async function simulate(p, event) {
   const s = p.S.sim;
-  const r = await fetch(p.hook.path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, call_id: s.id, direction: "in", caller_number: s.tel, caller_name: "Testanruf", dialed_number: "", timestamp: Date.now() }) });
+  const r = await fetch(p.hook.path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, call_id: s.id, direction: "in", caller_number: s.tel, caller_name: "Testanruf", dialed_number: p.C.call.dialed?.[0] || "", timestamp: Date.now() }) });
   if (!r.ok) throw new Error(`Home Assistant antwortet mit Fehler ${r.status}`);
 }
 
@@ -67,6 +67,11 @@ export function settingsChange(p, el) {
   if (k === "hcal") p.config((C) => { C.hours.calendar = v; });
   if (k === "wishes") p.config((C) => { C.wishes = [...new Set(v.split(",").map((x) => x.trim().slice(0, 60)).filter(Boolean))].slice(0, 30); });
   if (k === "field") p.config((C) => { C.call.field = v.trim(); });
+  if (k === "dialed") {
+    const l = [...new Set(v.split(/[,;]/).map((x) => x.trim()).filter(Boolean))];
+    if (l.some((x) => !/^[+\d\s()/.-]*\d[+\d\s()/.-]*$/.test(x) || x.length > 30) || l.length > 20) return p.toast("Bitte nur Telefonnummern eingeben, mit Komma getrennt");
+    p.config((C) => { C.call.dialed = l; });
+  }
   if (k === "week") { const l = parseWeek(v); if (!l) return p.toast("Bitte so eingeben: 11:30-14:00, 17:00-22:00"); p.config((C) => { C.hours.week[+el.dataset.i] = l; }); }
   if (k === "file" && el.files[0]) importFile(p, el.files[0]);
 }
@@ -105,6 +110,7 @@ export const settingsActions = {
     s.id = "test-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
     s.msg = "Wird gesendet …"; p.draw();
     try {
+      await p.flushConfig(); // a number just entered has to be stored first
       await simulate(p, "call_started");
       for (let n = 0; n < 25 && (!p.call || p.call.key === old); n++) await new Promise((r) => setTimeout(r, 100));
       if (!p.call || p.call.key === old) throw new Error("Nicht angekommen. Der Webhook nimmt Anrufe nur aus dem lokalen Netz an, bitte das Panel über die lokale Adresse öffnen und das Feld mit der Nummer prüfen.");
