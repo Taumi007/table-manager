@@ -1,0 +1,37 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Table Manager",
+        "description": "Tische, Öffnungszeiten und alles Weitere werden danach im Panel in der Seitenleiste eingestellt.",
+        "data": {
+          "title": "Name in der Seitenleiste"
+        }
+      },
+      "reconfigure": {
+        "title": "Table Manager",
+        "description": "Name des Panels ändern.",
+        "data": {
+          "title": "Name in der Seitenleiste"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Bereits eingerichtet.",
+      "reconfigure_successful": "Gespeichert."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "reservations_today": {
+        "name": "Reservierungen heute"
+      },
+      "guests_today": {
+        "name": "Gäste heute"
+      },
+      "next_reservation": {
+        "name": "Nächste Reservierung"
+      }
+    }
+  }
+}

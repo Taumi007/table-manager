@@ -1,0 +1,37 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Table Manager",
+        "description": "Tables, opening hours and everything else are set up in the sidebar panel afterwards.",
+        "data": {
+          "title": "Name in the sidebar"
+        }
+      },
+      "reconfigure": {
+        "title": "Table Manager",
+        "description": "Change the name of the panel.",
+        "data": {
+          "title": "Name in the sidebar"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured.",
+      "reconfigure_successful": "Saved."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "reservations_today": {
+        "name": "Reservations today"
+      },
+      "guests_today": {
+        "name": "Guests today"
+      },
+      "next_reservation": {
+        "name": "Next reservation"
+      }
+    }
+  }
+}
