@@ -44,7 +44,7 @@ def _payload(tm: TableManager, parts: set[str]) -> dict[str, Any]:
         out["hours"] = tm.hours
     if "call" in parts:
         # age instead of a timestamp: tablets' clocks may be wrong
-        out["call"] = {"tel": tm.call["tel"], "age": time.time() - tm.call["at"]} if tm.call else None
+        out["call"] = {"tel": tm.call["tel"], "age": time.time() - tm.call["at"], "key": tm.call["at"], "ended": tm.call["ended"]} if tm.call else None
     return out
 
 

@@ -129,6 +129,31 @@ async def test_webhook(hass, entry, hass_client_no_auth):
     assert json.loads(entry.runtime_data.last_webhook) == {"caller": "0660 2222222"}
 
 
+async def test_call_ends(hass, entry, hass_client_no_auth):
+    client, tm = await hass_client_no_auth(), entry.runtime_data
+
+    async def send(event, call_id="a", number="+436600000000", direction="in"):
+        await client.post("/api/webhook/hook", json={
+            "event": event, "call_id": call_id, "direction": direction, "caller_number": number,
+            "caller_name": "", "dialed_number": "+43555200000", "timestamp": 1791833481655})
+
+    await send("call_started")
+    first = tm.call
+    assert first["tel"] == "+436600000000" and not first["ended"]
+    await send("call_answered")
+    assert tm.call == first
+    await send("call_completed", "b", "+436601111111")  # another call
+    assert not tm.call["ended"]
+    await send("call_completed")
+    assert tm.call["ended"] and tm.call["at"] == first["at"]
+    tm.clear_call()
+    await send("call_answered")
+    await send("call_completed")  # hanging up must not bring the caller back
+    assert tm.call is None
+    await send("call_started", "c", "0002", "out")
+    assert tm.call is None
+
+
 async def test_print(hass, entry, ws, hass_client, hass_client_no_auth):
     await ws("save", reservations=[booking(name="<script>x</script>", note="A & B")])
     path = f"/api/{DOMAIN}/print/week/{booking()['d']}/all/table/1"

@@ -31,6 +31,10 @@ async def async_handle(hass: HomeAssistant, webhook_id: str, request: web.Reques
             payload = {**payload, **body} if isinstance(body, dict) else {**payload, "data": body}
     # kept in memory only, shown to admins to set up the webhook
     tm.last_webhook = json.dumps(payload, ensure_ascii=False, indent=1)[:4000]
-    if number := engine.caller_number(payload, tm.config["call"]["field"]):
-        tm.set_call(number)
+    number = engine.caller_number(payload, tm.config["call"]["field"])
+    call_id, ended = engine.call_info(payload)
+    if ended:
+        tm.end_call(number, call_id)
+    elif number:
+        tm.set_call(number, call_id)
     return web.Response(status=200)

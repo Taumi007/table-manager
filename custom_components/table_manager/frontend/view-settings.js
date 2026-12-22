@@ -7,6 +7,7 @@ const SECTIONS = [
   ["rooms", "Räume und Tische", "Saison, Grundriss"], ["combos", "Kombinationen", "Tische zusammenstellen"], ["prio", "Vorschläge", "Bevorzugte Bereiche"],
   ["booking", "Reservieren", "Dauer, Puffer, Wünsche"], ["hours", "Öffnungszeiten", "Kalender oder eigene Zeiten"], ["call", "Anrufer", "Telefonanlage"], ["data", "Daten", "Export, Import, Datenschutz"],
 ];
+const DEMO = "+43 660 0000000";
 const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 const keyName = (p, k) => { const a = p.book.area(k), r = p.book.room(k); return a ? `${p.book.room(a.room).name} · ${a.name}` : r ? r.name + (p.C.areas.some((x) => x.room === k) ? " · ohne Bereich" : "") : k; };
 const used = (p) => p.C.prio.filter(([k]) => p.C.tables.some((t) => (t.area || t.room) === k));
@@ -38,11 +39,24 @@ export function settings(p) {
     booking: () => `<div class="card"><h2>Aufenthaltsdauer</h2><p class="sm mut">Vorgabe je Gruppengröße, bei jeder Reservierung änderbar.</p>${C.dur.map(([n, m], i) => `<div class="li"><span class="gr">${i === C.dur.length - 1 ? `ab ${(C.dur[i - 1]?.[0] || 0) + 1}` : `${(C.dur[i - 1]?.[0] || 0) + 1} bis ${n}`} Personen</span>${step("sdur", dur(m), `data-i="${i}"`)}</div>`).join("")}<div class="li"><span class="gr">Puffer zwischen zwei Gästen</span>${step("sbuf", C.buf + " min")}</div></div><div class="card"><h2>Wünsche</h2><label class="fl">Auswahl beim Reservieren, mit Komma getrennt<input data-s="wishes" value="${esc(C.wishes.join(", "))}"></label></div>`,
     rooms: () => `<div class="card"><h2>Räume und Saison</h2>${C.rooms.map((r) => `<label class="li"><input type="checkbox" data-s="room" data-v="${esc(r.id)}" ${r.on ? "checked" : ""}><span class="gr">${esc(r.name)}</span><span class="sm mut">${C.tables.filter((t) => t.room === r.id).length} Tische · ${C.tables.filter((t) => t.room === r.id).reduce((s, t) => s + t.seats, 0)} Plätze</span></label>`).join("")}<div class="row" style="margin-top:10px"><button class="b" data-a="sedit">${I("ed")}Tische im Grundriss bearbeiten</button></div></div>`,
     combos: () => `<div class="card"><h2>Kombinationen</h2><p class="sm mut">Nachbartische werden im Grundriss verbunden. Hier lässt sich die Personenzahl anpassen, wenn alle zusammenstehen.</p>${C.combos.map((c, i) => `<div class="li"><span class="gr"><b>${esc(p.book.names(c.t))}</b>${c.name ? " · " + esc(c.name) : ""}<br><span class="sm mut">${c.all ? "nur alle zusammen" : "beliebige Nachbarn"}</span></span>${step("scombo", (c.max || p.book.seats(c.t)) + " P", `data-i="${i}"`)}<button class="b" data-a="scdel" data-v="${i}" aria-label="Kombination löschen">${I("bin")}</button></div>`).join("")}<div class="row" style="margin-top:10px"><button class="b" data-a="scnew">${I("plus")}Tafel aus bestimmten Tischen</button></div></div>`,
-    call: () => `<div class="card"><h2>Anrufer erkennen</h2><p class="sm mut">Die Telefonanlage meldet die Nummer des Anrufers an diese Adresse (JSON, Formular oder URL-Parameter, nur aus dem lokalen Netz):</p><div class="url">${p.hook.path ? esc(location.origin + p.hook.path) : "…"}</div><div class="li" style="border:0;margin-top:8px"><span class="gr">Nummer übernehmen, wenn der Anruf höchstens so alt ist</span>${step("scall", C.call.minutes + " min")}</div><label class="fl">Feld mit der Nummer (leer: automatisch erkennen)<input data-s="field" value="${esc(C.call.field)}" placeholder="z. B. caller.number"></label><div class="row" style="margin-bottom:8px"><h3 class="gr" style="margin:0">Zuletzt empfangen</h3><button class="b" data-a="shook">Aktualisieren</button></div><pre class="raw">${p.hook.last ? esc(p.hook.last) : "Noch nichts"}</pre></div>`,
+    call: () => `<div class="card"><h2>Anrufer erkennen</h2><p class="sm mut">Die Telefonanlage meldet die Nummer des Anrufers an diese Adresse (JSON, Formular oder URL-Parameter, nur aus dem lokalen Netz):</p><div class="url">${p.hook.path ? esc(location.origin + p.hook.path) : "…"}</div><div class="li" style="border:0;margin-top:8px"><span class="gr">Nummer übernehmen, wenn der Anruf höchstens so alt ist</span>${step("scall", C.call.minutes + " min")}</div><label class="fl">Feld mit der Nummer (leer: automatisch erkennen)<input data-s="field" value="${esc(C.call.field)}" placeholder="z. B. caller.number"></label><div class="row" style="margin-bottom:8px"><h3 class="gr" style="margin:0">Zuletzt empfangen</h3><button class="b" data-a="shook">Aktualisieren</button></div><pre class="raw">${p.hook.last ? esc(p.hook.last) : "Noch nichts"}</pre></div>${simulator(p)}`,
     data: () => `<div class="card"><h2>Export und Import</h2><p class="sm mut">Reservierungen enthalten Namen und Telefonnummern.</p><div class="row"><button class="b" data-a="sexp" data-v="config">Tische exportieren</button><button class="b" data-a="sexp" data-v="all">Alles exportieren</button><button class="b" data-a="simp">Importieren</button><input id="file" type="file" accept=".json,application/json" data-s="file" hidden></div></div><div class="card"><h2>Datenschutz</h2><div class="li" style="border:0"><span class="gr">Vergangene Reservierungen löschen nach</span>${step("skeep", C.keep_days + " Tagen")}</div></div>`,
   };
   const cur = pages[p.S.se] ? p.S.se : "rooms";
   return `<div class="se"><div class="sn" role="tablist" aria-label="Einstellungen">${SECTIONS.map(([k, t, sub]) => `<button role="tab" data-a="stab" data-v="${k}" aria-selected="${k === cur}" class="${k === cur ? "on" : ""}"><b>${t}</b><small>${sub}</small></button>`).join("")}<small class="ver">Table Manager ${VERSION}</small></div><div class="sb" role="tabpanel">${pages[cur]()}</div></div>`;
+}
+
+/** Test call: sends the same messages to the webhook as a UniFi Talk console. */
+function simulator(p) {
+  const s = (p.S.sim ||= { tel: DEMO, id: "", msg: "" }), seen = new Set(), known = [];
+  for (const r of p.R.filter((r) => r.tel && r.st === "res" && r.d >= p.now.d).sort((a, b) => (a.d === b.d ? a.m - b.m : a.d < b.d ? -1 : 1))) if (!seen.has(r.tel) && known.length < 4) { seen.add(r.tel); known.push(r); }
+  const pick = (tel, t) => `<button class="c ${s.tel === tel ? "on" : ""}" data-a="simnr" data-v="${esc(tel)}" aria-pressed="${s.tel === tel}" ${s.id ? "disabled" : ""}>${t}</button>`;
+  return `<div class="card"><h2>Testanruf</h2><p class="sm mut">Schickt einen Anruf wie UniFi Talk an die Adresse oben. Er erscheint auf allen Geräten, auf denen das Panel offen ist.</p><label class="fl">Nummer des Anrufers<input id="simtel" type="tel" data-s="sim" value="${esc(s.tel)}" ${s.id ? "disabled" : ""}></label><div class="wi" style="margin-bottom:12px">${pick(DEMO, "Demo-Nummer")}${known.map((r) => pick(r.tel, `${esc(r.name)} · mit Reservierung`)).join("")}</div>${known.length ? "" : '<p class="sm mut">Für die Meldung mit Reservierung zuerst eine Reservierung mit der Demo-Nummer als Telefon anlegen.</p>'}<div class="sim"><button class="b g" data-a="simcall" ${s.id || !p.hook.path ? "disabled" : ""}>${I("tel")}Anrufen</button><button class="b d" data-a="simend" ${s.id ? "" : "disabled"}>Auflegen</button><span class="gr" role="status">${esc(s.msg)}</span></div></div>`;
+}
+async function simulate(p, event) {
+  const s = p.S.sim;
+  const r = await fetch(p.hook.path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, call_id: s.id, direction: "in", caller_number: s.tel, caller_name: "Testanruf", dialed_number: "", timestamp: Date.now() }) });
+  if (!r.ok) throw new Error(`Home Assistant antwortet mit Fehler ${r.status}`);
 }
 
 export function settingsChange(p, el) {
@@ -82,6 +96,28 @@ export const settingsActions = {
   scnew(p) { p.M = { k: "combo", t: [] }; p.drawModal(); },
   sedit(p) { p.S.tab = "fp"; p.S.ed = true; p.S.sel = null; p.draw(); },
   shook(p) { p.ws("webhook").then((r) => { p.hook = r; p.draw(); }).catch((e) => p.toast(e.message)); },
+  simnr(p, v) { p.S.sim.tel = v; p.draw(); },
+  async simcall(p) {
+    const s = p.S.sim, old = p.call?.key, i = p.$("#simtel");
+    if (s.id) return;
+    s.tel = i.value.trim(); i.blur();
+    if (s.tel.replace(/\D/g, "").length < 5) return p.toast("Bitte eine Telefonnummer eingeben");
+    s.id = "test-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+    s.msg = "Wird gesendet …"; p.draw();
+    try {
+      await simulate(p, "call_started");
+      for (let n = 0; n < 25 && (!p.call || p.call.key === old); n++) await new Promise((r) => setTimeout(r, 100));
+      if (!p.call || p.call.key === old) throw new Error("Nicht angekommen. Der Webhook nimmt Anrufe nur aus dem lokalen Netz an, bitte das Panel über die lokale Adresse öffnen und das Feld mit der Nummer prüfen.");
+      s.msg = "Anruf läuft";
+    } catch (e) { s.id = ""; s.msg = e.message; }
+    p.softDraw();
+  },
+  async simend(p) {
+    const s = p.S.sim;
+    if (!s.id) return;
+    try { await simulate(p, "call_completed"); s.id = ""; s.msg = "Aufgelegt"; } catch (e) { s.msg = e.message; }
+    p.softDraw();
+  },
   simp(p) { p.$("#file").click(); },
   sexp(p, v) {
     const { rev, ...config } = p.C, data = { type: "table_manager", config, ...(v === "all" ? { reservations: p.R } : {}) };

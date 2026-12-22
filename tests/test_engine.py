@@ -66,3 +66,15 @@ def test_caller(payload, number):
 def test_caller_field():
     assert engine.caller_number({"a": {"b": "0660 0000000"}}, "a.b") == "0660 0000000"
     assert engine.caller_number({"from": "0660 0000000"}, "a.b") is None
+
+
+@pytest.mark.parametrize(("payload", "info"), [
+    ({"event": "call_started", "call_id": "a"}, ("a", False)),
+    ({"event": "call_answered", "call_id": "a"}, ("a", False)),
+    ({"event": "call_completed", "call_id": "a"}, ("a", True)),
+    ({"event": "call_cancelled", "call_id": "a"}, ("a", True)),
+    ({"type": "callEnded"}, (None, True)),
+    ({"data": {"status": "pending", "caller_name": "ended"}}, (None, False)),
+])
+def test_call_info(payload, info):
+    assert engine.call_info(payload) == info

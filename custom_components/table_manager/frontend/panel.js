@@ -18,10 +18,11 @@ class TableManagerPanel extends HTMLElement {
   constructor() {
     super();
     this.root = this.attachShadow({ mode: "open" });
-    this.root.innerHTML = `<style>${STYLE}</style><div id="app"><header></header><main></main></div><div id="ov"></div><div id="md"></div><div id="to" role="status"></div>`;
+    this.root.innerHTML = `<style>${STYLE}</style><div id="app"><header></header><main></main></div><div id="ov"></div><div id="md"></div><div id="cp" role="alert"></div><div id="to" role="status"></div>`;
     this.S = { tab: "ov", se: "rooms", room: "", d: "", q: "", range: "today", ft: null, ed: false, sel: null, froom: "", days: 14, pr: { span: "day", d: "", shift: "all", order: "time", url: "" } };
     this.B = null; // booking that is being entered
     this.M = null; // dialog
+    this.pop = null; // message about a caller with a reservation
     this.X = []; // days of the timeline
     this.actions = { ...ACTIONS, ...bookingActions, ...modalActions, ...editorActions, ...settingsActions };
     this.drag = new Drag(this);
@@ -86,8 +87,9 @@ class TableManagerPanel extends HTMLElement {
     }
     if (e.reservations) { this.R = e.reservations; this._server = e.reservations; }
     if (e.hours) this.H = e.hours;
-    if ("call" in e) this.call = e.call ? { tel: e.call.tel, at: Date.now() - e.call.age * 1000 } : null;
+    if ("call" in e) this.call = e.call ? { ...e.call, at: Date.now() - e.call.age * 1000 } : null;
     this.model();
+    if ("call" in e) this.incoming();
     if (!this.S.d) { this.S.d = this.S.pr.d = this.now.d; this.S.ft = this.now.m - (this.now.m % 15); }
     this.softDraw();
   }
@@ -171,6 +173,7 @@ class TableManagerPanel extends HTMLElement {
     if (S.tab === "pr") this.loadPrint();
     this.drawBooking();
     this.drawModal();
+    this.drawPop();
   }
   drawBooking() {
     this.$("#app").inert = !!this.B;
@@ -204,10 +207,32 @@ class TableManagerPanel extends HTMLElement {
   // ------------------------------------------------------------------ caller
   caller() { return this.call && Date.now() - this.call.at < this.C.call.minutes * 60000 ? this.call.tel : null; }
   guest(tel) { return this.R.filter((r) => samePhone(r.tel, tel)).sort((a, b) => (a.d < b.d ? 1 : -1))[0]; }
+  /** open reservations of a number, next one first */
+  upcoming(tel) { return this.R.filter((r) => active(r) && r.d >= this.now.d && samePhone(r.tel, tel)).sort((a, b) => (a.d === b.d ? a.m - b.m : a.d < b.d ? -1 : 1)); }
+  /** The state of the call changed: callers with a reservation get a message. */
+  incoming() {
+    const c = this.call;
+    if (this.S.tab === "se" && this.S.se === "call") this.ws("webhook").then((r) => { this.hook = r; this.softDraw(); }).catch(() => {});
+    if (!c) this.closePop();
+    else if (c.key !== this._callKey) {
+      this._callKey = c.key;
+      this.closePop();
+      if (!c.ended && c.age < 60 && this.upcoming(c.tel).length) this.pop = { tel: c.tel };
+    } else if (c.ended && this.pop && !this.pop.ended) {
+      this.pop.ended = true;
+      this._popT = setTimeout(() => this.closePop(), 15000); // time to open the reservation after hanging up
+    }
+    this.drawPop();
+  }
+  closePop() { clearTimeout(this._popT); this.pop = null; this.drawPop(); }
+  drawPop() {
+    const c = this.pop, l = c ? this.upcoming(c.tel) : [];
+    this.$("#cp").innerHTML = l.length ? `<div class="row"><span class="ring ${c.ended ? "" : "on"}">${I("tel")}</span><span class="gr"><b class="nm">${esc(l[0].name)}</b><br><span class="mut">${c.ended ? "hat aufgelegt" : "ruft an"} · ${esc(c.tel)}</span></span><button class="b" data-a="popx" aria-label="Meldung schließen">${I("x")}</button></div>${l.slice(0, 3).map((r) => `<div class="pr1"><span class="gr"><b>${dn(r.d)} ${hm(r.m)}</b> · ${r.p} Pers. · Tisch ${esc(this.book.names(r.t))}${r.w.length || r.note ? `<br><span class="sm mut">${esc([...r.w, r.note].filter(Boolean).join(", "))}</span>` : ""}</span><button class="b" data-a="show" data-id="${esc(r.id)}">Öffnen</button><button class="b p" data-a="editres" data-id="${esc(r.id)}">Ändern</button></div>`).join("")}${l.length > 3 ? `<p class="sm mut">und ${l.length - 3} weitere</p>` : ""}${this.B ? "" : `<div class="pr1"><span class="gr"></span><button class="b" data-a="new">${I("plus")}Neue Reservierung</button></div>`}` : "";
+  }
   callBar() {
     const tel = this.caller();
     if (!tel) return "";
-    const g = this.guest(tel), n = this.R.filter((r) => active(r) && r.d >= this.now.d && samePhone(r.tel, tel)).sort((a, b) => (a.d + hm(a.m) < b.d + hm(b.m) ? -1 : 1))[0];
+    const g = this.guest(tel), n = this.upcoming(tel)[0];
     return `<div class="call">${I("tel")}<span class="gr"><b>${g ? esc(g.name) : "Neuer Anrufer"} · ${esc(tel)}</b><br><span class="sm">${n ? `Hat reserviert: ${dn(n.d)} ${hm(n.m)}, ${n.p} Pers., Tisch ${esc(this.book.names(n.t))}` : "Keine offene Reservierung"}</span></span>${n ? `<button class="b" data-a="show" data-id="${esc(n.id)}">Reservierung öffnen</button>` : ""}<button class="b p" data-a="new">Neu aufnehmen</button><button class="b" data-a="callx" aria-label="Anruf ausblenden">${I("x")}</button></div>`;
   }
 
@@ -240,6 +265,7 @@ class TableManagerPanel extends HTMLElement {
     if (t.id === "q") { this.S.q = t.value; this.draw(); }
     if (t.id === "sys") { this.B[this.B.f] = t.value; this.B.typed = true; const b = this.$(".f.on b"); b.textContent = t.value || "…"; b.classList.remove("ph"); }
     if (t.id === "bnote") this.B.note = t.value;
+    if (t.id === "simtel") this.S.sim.tel = t.value.trim(); // no redraw: it would swallow a click on "Anrufen"
     if (t.id === "ft") {
       this.S.ft = +t.value;
       this.$("#fl").textContent = hm(this.S.ft);
@@ -260,6 +286,7 @@ class TableManagerPanel extends HTMLElement {
   }
   /** Physical keyboard. Captured, because Home Assistant has shortcuts on single letters. */
   onKey(e) {
+    if (e.key === "Escape" && this.pop) { e.stopImmediatePropagation(); this.closePop(); return; }
     if (!this.B && !this.M) return;
     const t = e.composedPath()[0], typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
     if (e.key === "Escape") { e.stopImmediatePropagation(); if (this.M) { this.M = null; this.drawModal(); } else { this.B = null; this.drawBooking(); } return; }
@@ -267,7 +294,7 @@ class TableManagerPanel extends HTMLElement {
     e.stopImmediatePropagation();
     if ((e.key === "Enter" || e.key === " ") && t.classList?.contains("zone")) { e.preventDefault(); this.actions.zone(this, t.dataset.v); return; }
     if (typing) { if (e.key === "Enter") { e.preventDefault(); if (t.id === "sys") press(this, "E"); } return; }
-    if (e.key === "Enter") { if (t.tagName === "BUTTON" && t.closest("#ov") && t.matches(":focus-visible")) return; e.preventDefault(); press(this, "E"); }
+    if (e.key === "Enter") { if (t.tagName === "BUTTON" && t.closest("#ov, #cp") && t.matches(":focus-visible")) return; e.preventDefault(); press(this, "E"); }
     else if (e.key === "Backspace") { e.preventDefault(); press(this, "<"); }
     else if (this.B.f === "name" ? /^[\p{L} .'-]$/u.test(e.key) : /^\d$/.test(e.key)) { e.preventDefault(); press(this, e.key); }
   }
@@ -277,9 +304,10 @@ const ACTIONS = {
   menu(p) { p.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true })); },
   reload() { location.reload(); },
   tab(p, v) { p.S.tab = v; p.S.ed = false; p.draw(); },
-  new(p) { startBooking(p); },
+  new(p) { p.closePop(); startBooking(p); },
   undo(p) { const u = p._undo; p.$("#to").innerHTML = ""; p._undo = null; u?.(); },
-  callx(p) { p.call = null; p.draw(); p.ws("clear_call").catch(() => {}); },
+  popx(p) { p.closePop(); },
+  callx(p) { p.closePop(); p.call = null; p.draw(); p.ws("clear_call").catch(() => {}); },
   day(p, v) { p.scrollToDay(v); },
   more(p) { p.S.days += 14; p.draw(); },
   room(p, v) { p.S.room = v; p.draw(); },

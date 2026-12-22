@@ -38,7 +38,7 @@ export function modal(p) {
 const close = (p) => { p.M = null; p.drawModal(); };
 const res = (p, e) => p.R.find((r) => r.id === e.dataset.id);
 export const modalActions = {
-  show(p, v, e) { p.M = { k: "show", id: e.dataset.id }; p.drawModal(); },
+  show(p, v, e) { p.closePop(); p.M = { k: "show", id: e.dataset.id }; p.drawModal(); },
   move(p, v, e) { p.M = { k: "move", id: e.dataset.id }; p.drawModal(); },
   mclose: close,
   mb(p, v, e, ev) { if (ev.target === e) close(p); },
@@ -46,9 +46,12 @@ export const modalActions = {
   moveto(p, v, e) { p.M = null; const t = v.split(","), r = res(p, e); p.put([{ id: r.id, t }], `${r.name}: Tisch ${p.book.names(t)}`); },
   swap(p, v, e) { p.M = null; const a = res(p, e), b = p.R.find((r) => r.id === v); p.put([{ id: a.id, t: b.t }, { id: b.id, t: a.t }], "Tische getauscht"); },
   editres(p, v, e) {
-    const r = res(p, e);
+    const r = res(p, e), old = p.B;
+    p.closePop();
     close(p);
     startBooking(p, { ...r, id: undefined, st: undefined, ex: r.id, pt: String(r.p), t: [...r.t], w: [...r.w], man: true, f: "time", ...(e.dataset.plan ? { view: "plan", f: "name", zone: null } : {}) });
+    // a caller interrupted another entry
+    if (old) p.toast("Angefangene Eingabe geschlossen", () => { p.B = old; p.drawBooking(); });
   },
   bookat(p, v) { close(p); startBooking(p, { d: p.S.d, m: p.S.ft, t: [v], man: true, f: "pers" }); },
   async walkin(p, v) {

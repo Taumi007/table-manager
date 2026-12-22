@@ -211,3 +211,19 @@ def caller_number(payload: Any, field: str = "") -> str | None:
         if rank and (best is None or rank > best[0]):
             best = (rank, number)
     return best[1] if best else None
+
+
+_STATE_KEYS = {"event", "event_type", "type", "state", "status", "call_state", "call_status"}
+_ENDED = re.compile(r"(^|[^a-z])(completed?|cancell?ed|cancel|end(ed)?|hang_?up|hung_?up|failed|missed|terminated|disconnected|finished)([^a-z]|$)")
+
+
+def call_info(payload: Any) -> tuple[str | None, bool]:
+    """Id of the call, if there is one, and whether the payload reports its end."""
+    call_id, ended = None, False
+    for path, value in _walk(payload):
+        key = path[-1].lower() if path else ""
+        if key in ("call_id", "callid", "call_uuid") and value:
+            call_id = call_id or str(value)
+        elif key in _STATE_KEYS and isinstance(value, str):
+            ended = ended or bool(_ENDED.search(re.sub(r"([a-z])([A-Z])", r"\1_\2", value).lower()))
+    return call_id, ended

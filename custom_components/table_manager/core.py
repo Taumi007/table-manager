@@ -42,6 +42,7 @@ class TableManager:
         self.hours: dict[str, Any] = {"days": {}, "error": None}
         self.call: dict[str, Any] | None = None
         self.last_webhook: str | None = None
+        self._last_call_id: str | None = None
         self._hours_at = 0.0
         self._listeners: set[Callable[[set[str]], None]] = set()
         self._unsub: list[CALLBACK_TYPE] = []
@@ -219,8 +220,23 @@ class TableManager:
 
     # -------------------------------------------------------------- phone
     @callback
-    def set_call(self, number: str) -> None:
-        self.call = {"tel": number, "at": time.time()}
+    def set_call(self, number: str, call_id: str | None = None) -> None:
+        """A call comes in. Later messages about the same call (answered) change nothing."""
+        if call_id and call_id == self._last_call_id:
+            return
+        self._last_call_id = call_id
+        self.call = {"tel": number, "at": time.time(), "id": call_id, "ended": False}
+        self._notify("call")
+
+    @callback
+    def end_call(self, number: str | None, call_id: str | None = None) -> None:
+        """The caller hung up; the number stays available for the configured time."""
+        call = self.call
+        if not call or call["ended"]:
+            return
+        if call_id != call["id"] if call_id and call["id"] else number not in (None, call["tel"]):
+            return  # another call
+        self.call = {**call, "ended": True}
         self._notify("call")
 
     @callback
