@@ -1,7 +1,7 @@
 """Constants for Table Manager."""
 
 DOMAIN = "table_manager"
-VERSION = "0.1.0b1"
+VERSION = "0.1.0b2"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1

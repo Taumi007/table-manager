@@ -19,7 +19,7 @@ class TableManagerPanel extends HTMLElement {
     super();
     this.root = this.attachShadow({ mode: "open" });
     this.root.innerHTML = `<style>${STYLE}</style><div id="app"><header></header><main></main></div><div id="ov"></div><div id="md"></div><div id="to" role="status"></div>`;
-    this.S = { tab: "ov", room: "", d: "", q: "", range: "today", ft: null, ed: false, sel: null, froom: "", days: 14, pr: { span: "day", d: "", shift: "all", order: "time", url: "" } };
+    this.S = { tab: "ov", se: "rooms", room: "", d: "", q: "", range: "today", ft: null, ed: false, sel: null, froom: "", days: 14, pr: { span: "day", d: "", shift: "all", order: "time", url: "" } };
     this.B = null; // booking that is being entered
     this.M = null; // dialog
     this.X = []; // days of the timeline
@@ -135,16 +135,18 @@ class TableManagerPanel extends HTMLElement {
   header() {
     this.$("header").innerHTML = `${this._narrow ? `<button class="ib" data-a="menu" aria-label="Menü">${I("menu")}</button>` : "<span></span>"}<h1>${esc(this.title_ || "Table Manager")}</h1>
 <nav>${TABS.filter((t) => !t[2] || this.admin).map(([k, t]) => `<button data-a="tab" data-v="${k}" class="${this.S.tab === k ? "on" : ""}">${t}</button>`).join("")}</nav><button class="new" data-a="new" aria-label="Neue Reservierung">${I("plus")}<span>Reservierung</span></button>`;
+    const nav = this.$("nav"), on = this.$("nav .on");
+    if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 20;
   }
   draw() {
     if (!this.book) return;
     this._late = false;
-    const { S } = this, main = this.$("main"), q = this.$(".tl"), sc = q && [q.scrollLeft, q.scrollTop], top = main.scrollTop, same = main.dataset.t === S.tab;
+    const { S } = this, main = this.$("main"), q = this.$(".tl"), sc = q && [q.scrollLeft, q.scrollTop], top = main.scrollTop, inner = [".sb", ".sn"].map((q) => { const e = this.$(q); return e && [e.scrollLeft, e.scrollTop]; }), same = main.dataset.t === S.tab;
     const f = this.root.activeElement, caret = f?.id === "q" ? f.selectionStart : null;
     this.header();
     main.innerHTML = (this.outdated ? `<div class="upd"><span class="gr">Eine neue Version ist da.</span><button class="b p" data-a="reload">Neu laden</button></div>` : "") + this.callBar() + VIEWS[S.tab](this);
     main.dataset.t = S.tab;
-    if (same) main.scrollTop = top;
+    if (same) { main.scrollTop = top; [".sb", ".sn"].forEach((q, i) => { const e = this.$(q); if (e && inner[i]) [e.scrollLeft, e.scrollTop] = inner[i]; }); }
     if (caret !== null && this.$("#q")) { this.$("#q").focus(); this.$("#q").setSelectionRange(caret, caret); }
     if (S.tab === "ov") {
       const e = this.$(".tl");

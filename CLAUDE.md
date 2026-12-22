@@ -12,7 +12,6 @@ Home-Assistant-Integration für Tischreservierungen (`custom_components/table_ma
 Tests: `pytest tests` und `node --test tests/*.mjs`
 
 ## Geplant
-- Einstellungen für den Desktop: Seitenleiste mit Tabs (0.1.0b2)
 - Kombinationen im Grundriss zusammenstellen, je Bereich auswählbar
 - Bondrucker (Epson, LAN) für die nächste Schicht
 - Webreservierung
