@@ -119,7 +119,7 @@ function tables(p, c) {
     const n = (f) => { const k = p.C.tables.filter((t) => f(t) && free(t)).length; return k ? `${k} frei` : "belegt"; };
     const zones = (id) => { const inside = (t) => (p.book.area(id) ? t.area === id : t.room === id); return { text: n(inside), loose: n((t) => t.room === id && !t.area), has: sel.some((i) => { const t = p.book.table(i); return p.book.area(id) ? t.area === id : t.room === id && !t.area; }) }; };
     const z = b.zone && (p.book.area(b.zone) || p.book.room(b.zone)) ? b.zone : null, name = z && (p.book.area(z)?.name || p.book.room(z).name);
-    return `<div class="pv">${z ? `<div class="row"><button class="b" data-a="zone" data-v="">${I("l")}Alle Bereiche</button><b>${esc(name)}</b><span class="mut sm">${zones(z).text}</span></div>` : '<span class="mut sm">Bereich antippen, um seine Tische groß zu sehen</span>'}${plan(p.book, z ? { state, zone: z } : { state, zones, width: p.classList.contains("w9") ? p.clientWidth - 24 : p.clientWidth * 0.46 })}</div>`;
+    return `<div class="pv">${z ? `<div class="row"><button class="b" data-a="zone" data-v="">${I("l")}Alle Bereiche</button><b>${esc(name)}</b><span class="mut sm">${zones(z).text}</span></div>` : '<span class="mut sm">Bereich antippen, um seine Tische groß zu sehen</span>'}${plan(p.book, z ? { state, zone: z } : { state, zones, width: p.classList.contains("one") ? p.clientWidth - 24 : p.clientWidth * 0.46 })}</div>`;
   }
   const item = (x, first) => `<button class="t ${first ? "sg" : ""} ${[...x.ids].sort().join() === key ? "on" : ""}" data-a="pick" data-v="${esc(x.ids.join())}"><b>${esc(x.name || p.book.names(x.ids))}</b><span>${first ? '<span class="tag">Vorschlag</span><br>' : ""}${esc(p.book.places(x.ids))}${x.short ? `<br><span style="color:var(--warn)">nur frei bis ${hm(x.until)}</span>` : ""}</span><span>${x.cap} Plätze</span></button>`;
   return `<div class="ls">${list.length ? list.slice(0, 30).map((x, i) => item(x, !i)).join("") : other(p, c)}</div>`;
@@ -167,6 +167,9 @@ async function store(p) {
   } catch (e) { b.saving = false; p.drawBooking(); p.toast(e.message || "Nicht gespeichert"); }
 }
 
+/** one column: bring the plan completely into view */
+function showPlan(p) { if (p.classList.contains("one")) p.$(".bg").scrollTop = p.$(".rt").offsetTop - p.$(".bg").offsetTop; }
+
 export const bookingActions = {
   bclose(p) { p.B = null; p.draw(); },
   bfield(p, v) { go(p, v); },
@@ -179,8 +182,8 @@ export const bookingActions = {
   bpers(p, v) { const b = p.B; b.p = +v; b.pt = v; if (!b.man || !b.t || p.book.seats(b.t) < b.p) b.man = false; go(p, b.name ? b.f : "name"); },
   bdur(p, v) { const b = p.B; b.dur = Math.min(720, Math.max(15, (b.dur || p.book.stay(b.p || 2)) + +v)); p.drawBooking(); },
   bwish(p, v) { const b = p.B; b.w = b.w.includes(v) ? b.w.filter((x) => x !== v) : [...b.w, v]; if (v === ROUND || v === WHOLE) b.man = false; p.drawBooking(); },
-  bview(p, v) { p.B.view = v; try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* private mode */ } p.drawBooking(); if (v === "plan" && p.classList.contains("w9")) p.$(".rt").scrollIntoView({ block: "start" }); },
-  zone(p, v) { p.B.zone = v || null; p.drawBooking(); },
+  bview(p, v) { p.B.view = v; try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* private mode */ } p.drawBooking(); if (v === "plan") showPlan(p); },
+  zone(p, v) { p.B.zone = v || null; p.drawBooking(); showPlan(p); },
   pick(p, v) { p.B.t = v.split(","); p.B.man = true; p.drawBooking(); },
   pickTable(p, id) {
     const b = p.B, c = calc(p), t = p.book.table(id);

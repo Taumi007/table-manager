@@ -30,8 +30,21 @@ class TableManagerPanel extends HTMLElement {
     this.root.addEventListener("change", (e) => this.onChange(e));
     this.root.addEventListener("focusout", () => { if (this._late) setTimeout(() => this.softDraw(), 50); });
     this.onKey = this.onKey.bind(this);
-    new ResizeObserver(() => { const w = this.clientWidth; for (const n of [10, 9, 6]) this.classList.toggle("w" + n, w <= n * 100); }).observe(this);
+    new ResizeObserver(() => this.fit()).observe(this);
+    this.refit = () => { this.style.height = ""; this.fit(); };
   }
+  /** Layout by the size of the panel; one = booking in one column (portrait, phone). */
+  fit() {
+    const free = window.innerHeight - Math.max(0, this.getBoundingClientRect().top);
+    // never taller than the window, even if the page around gives no height
+    if (this.clientHeight > free + 1) this.style.height = free + "px";
+    const w = this.clientWidth, h = this.clientHeight;
+    for (const n of [10, 9, 6]) this.classList.toggle("w" + n, w <= n * 100);
+    this.classList.toggle("one", w < 720 || (w <= 900 && h > w));
+    this.space();
+  }
+  /** height available for the plan of a booking */
+  space() { const e = this.$(".bg"); if (e) this.style.setProperty("--bgh", e.clientHeight + "px"); }
   $(q) { return this.root.querySelector(q); }
 
   // ------------------------------------------------------------------ Home Assistant
@@ -43,11 +56,13 @@ class TableManagerPanel extends HTMLElement {
 
   connectedCallback() {
     window.addEventListener("keydown", this.onKey, true);
+    window.addEventListener("resize", this.refit);
     this.tick = setInterval(() => { const o = this.now.m; this.time(); if (this.book && this.now.m !== o) this.softDraw(); }, 15000);
     if (this._hass) this.connect();
   }
   disconnectedCallback() {
     window.removeEventListener("keydown", this.onKey, true);
+    window.removeEventListener("resize", this.refit);
     clearInterval(this.tick);
     this.flushConfig();
     this._sub?.then((u) => u()).catch(() => {});
@@ -164,6 +179,7 @@ class TableManagerPanel extends HTMLElement {
     const note = this.root.activeElement?.id === "bnote" ? this.root.activeElement.selectionStart : null;
     this.$("#ov").innerHTML = this.B ? booking(this) : "";
     if (!this.B) return;
+    this.space();
     this.$(".bg").scrollTop = all;
     if (this.$(".ls")) this.$(".ls").scrollTop = top;
     if (note !== null && this.$("#bnote")) { this.$("#bnote").focus(); this.$("#bnote").setSelectionRange(note, note); }

@@ -60,5 +60,5 @@ ${o.edit ? cfg.combos.filter((c) => !c.all).flatMap((c) => c.t.slice(1).map((id,
 ${tables.map((t) => tableSvg(t, ...o.state(t), !o.edit)).join("")}</g>`;
   }).join("");
   const handle = (l, k) => l.filter((x) => o.sel?.k === k && o.sel.id === x.id).map((x) => `<rect data-k="${k}s" data-id="${esc(x.id)}" x="${x.x + x.w - 24}" y="${x.y + x.h - 24}" width="24" height="24" class="hd"/>`).join("");
-  return `<svg class="m ${o.cls || ""}" viewBox="${vb.join(" ")}" role="group" aria-label="Grundriss">${rooms}${o.edit ? handle(cfg.rooms, "r") + handle(cfg.areas, "a") : ""}</svg>`;
+  return `<svg class="m ${o.cls || ""}" ${o.zone ? `style="max-width:${Math.round(vb[2] * 1.35)}px"` : ""} viewBox="${vb.join(" ")}" role="group" aria-label="Grundriss">${rooms}${o.edit ? handle(cfg.rooms, "r") + handle(cfg.areas, "a") : ""}</svg>`;
 }
