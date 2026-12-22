@@ -18,7 +18,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import engine
-from .const import ACTIVE, DOMAIN, EVENT_STATUS, HOURS_DAYS, STORAGE_KEY, STORAGE_VERSION
+from .const import ACTIVE, DOMAIN, EVENT_CALL, EVENT_STATUS, HOURS_DAYS, STORAGE_KEY, STORAGE_VERSION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -227,6 +227,7 @@ class TableManager:
         self._last_call_id = call_id
         self.call = {"tel": number, "at": time.time(), "id": call_id, "ended": False}
         self._notify("call")
+        self._fire_call("started")
 
     @callback
     def end_call(self, number: str | None, call_id: str | None = None) -> None:
@@ -238,6 +239,14 @@ class TableManager:
             return  # another call
         self.call = {**call, "ended": True}
         self._notify("call")
+        self._fire_call("ended")
+
+    def _fire_call(self, status: str) -> None:
+        """For automations. Without the number: events end up in logbook and database."""
+        today = dt_util.now().date().isoformat()
+        known = any(r["st"] in ACTIVE and r["d"] >= today and engine.same_phone(r["tel"], self.call["tel"])
+                    for r in self.reservations.values())
+        self.hass.bus.async_fire(EVENT_CALL, {"status": status, "has_reservation": known})
 
     @callback
     def clear_call(self) -> None:

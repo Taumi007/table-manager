@@ -31,7 +31,7 @@ Meldet die Telefonanlage auch das Ende eines Anrufs (z. B. `call_completed`), wi
 
 ## Automationen
 
-Bei jeder Statusänderung wird das Ereignis `table_manager_status_changed` ausgelöst (`status`: `res`, `here`, `done`, `noshow`, `cancel`; dazu `tables`, `table_ids`, `persons`). Es enthält keine Namen. Sensoren: Reservierungen heute, Gäste heute, nächste Reservierung.
+Bei jeder Statusänderung wird das Ereignis `table_manager_status_changed` ausgelöst (`status`: `res`, `here`, `done`, `noshow`, `cancel`; dazu `tables`, `table_ids`, `persons`). Bei jedem Anruf kommt `table_manager_call` (`status`: `started` oder `ended`, `has_reservation`: ob der Anrufer eine offene Reservierung hat). Beide enthalten weder Namen noch Telefonnummern. Sensoren: Reservierungen heute, Gäste heute, nächste Reservierung.
 
 ## Daten
 

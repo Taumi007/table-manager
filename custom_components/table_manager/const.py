@@ -1,7 +1,7 @@
 """Constants for Table Manager."""
 
 DOMAIN = "table_manager"
-VERSION = "0.1.0b4"
+VERSION = "0.1.0b5"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
@@ -16,6 +16,7 @@ CONF_TITLE = "title"
 DEFAULT_TITLE = "Tischreservierung"
 
 EVENT_STATUS = f"{DOMAIN}_status_changed"
+EVENT_CALL = f"{DOMAIN}_call"
 
 ACTIVE = ("res", "here")
 STATES = ("res", "here", "done", "noshow", "cancel")

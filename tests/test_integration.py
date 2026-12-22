@@ -3,7 +3,7 @@ import json
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events, async_capture_events
 
 from custom_components.table_manager.const import DOMAIN
 from homeassistant import config_entries
@@ -152,6 +152,19 @@ async def test_call_ends(hass, entry, hass_client_no_auth):
     assert tm.call is None
     await send("call_started", "c", "0002", "out")
     assert tm.call is None
+
+
+async def test_call_event(hass, entry, ws, hass_client_no_auth):
+    events = async_capture_events(hass, "table_manager_call")
+    await ws("save", reservations=[booking(tel="0660 0000000")])
+    client = await hass_client_no_auth()
+    for event, call_id, number in (("call_started", "a", "+436600000000"), ("call_answered", "a", "+436600000000"),
+                                   ("call_completed", "a", "+436600000000"), ("call_started", "b", "+436601111111")):
+        await client.post("/api/webhook/hook", json={"event": event, "call_id": call_id, "caller_number": number})
+    await hass.async_block_till_done()
+    assert [e.data for e in events] == [
+        {"status": "started", "has_reservation": True}, {"status": "ended", "has_reservation": True},
+        {"status": "started", "has_reservation": False}]
 
 
 async def test_print(hass, entry, ws, hass_client, hass_client_no_auth):

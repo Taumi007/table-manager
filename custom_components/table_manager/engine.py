@@ -213,6 +213,12 @@ def caller_number(payload: Any, field: str = "") -> str | None:
     return best[1] if best else None
 
 
+def same_phone(one: Any, two: Any) -> bool:
+    """Compare numbers regardless of notation and country code (like samePhone in logic.js)."""
+    a, b = (re.sub(r"\D", "", str(x or "")) for x in (one, two))
+    return len(a) > 5 and len(b) > 5 and (a == b or (len(a) > 8 and len(b) > 8 and a[-9:] == b[-9:]))
+
+
 _STATE_KEYS = {"event", "event_type", "type", "state", "status", "call_state", "call_status"}
 _ENDED = re.compile(r"(^|[^a-z])(completed?|cancell?ed|cancel|end(ed)?|hang_?up|hung_?up|failed|missed|terminated|disconnected|finished)([^a-z]|$)")
 
