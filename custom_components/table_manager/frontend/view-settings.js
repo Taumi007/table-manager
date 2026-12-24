@@ -5,7 +5,7 @@ import { hm } from "./logic.js";
 const VERSION = decodeURIComponent(new URL(".", import.meta.url).pathname.split("/").filter(Boolean).pop() || "");
 const SECTIONS = [
   ["rooms", "Räume und Tische", "Saison, Grundriss"], ["combos", "Kombinationen", "Tische zusammenstellen"], ["prio", "Vorschläge", "Bevorzugte Bereiche"],
-  ["booking", "Reservieren", "Dauer, Puffer, Wünsche"], ["hours", "Öffnungszeiten", "Kalender oder eigene Zeiten"], ["call", "Anrufer", "Telefonanlage"], ["data", "Daten", "Export, Import, Datenschutz"],
+  ["booking", "Reservieren", "Dauer, Puffer, Wünsche"], ["hours", "Öffnungszeiten", "Kalender oder eigene Zeiten"], ["call", "Anrufer", "Telefonanlage"], ["receipt", "Bondrucker", "Schichtliste auf Bon"], ["data", "Daten", "Export, Import, Datenschutz"],
 ];
 const DEMO = "+43 660 0000000";
 const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
@@ -40,6 +40,7 @@ export function settings(p) {
     rooms: () => `<div class="card"><h2>Räume und Saison</h2>${C.rooms.map((r) => `<label class="li"><input type="checkbox" data-s="room" data-v="${esc(r.id)}" ${r.on ? "checked" : ""}><span class="gr">${esc(r.name)}</span><span class="sm mut">${C.tables.filter((t) => t.room === r.id).length} Tische · ${C.tables.filter((t) => t.room === r.id).reduce((s, t) => s + t.seats, 0)} Plätze</span></label>`).join("")}<div class="row" style="margin-top:10px"><button class="b" data-a="sedit">${I("ed")}Tische im Grundriss bearbeiten</button></div></div>`,
     combos: () => `<div class="card"><h2>Kombinationen</h2><p class="sm mut">Nachbartische werden im Grundriss verbunden. Hier lässt sich die Personenzahl anpassen, wenn alle zusammenstehen.</p>${C.combos.map((c, i) => `<div class="li"><span class="gr"><b>${esc(p.book.names(c.t))}</b>${c.name ? " · " + esc(c.name) : ""}<br><span class="sm mut">${c.all ? "nur alle zusammen" : "beliebige Nachbarn"}</span></span>${step("scombo", (c.max || p.book.seats(c.t)) + " P", `data-i="${i}"`)}<button class="b" data-a="scdel" data-v="${i}" aria-label="Kombination löschen">${I("bin")}</button></div>`).join("")}<div class="row" style="margin-top:10px"><button class="b" data-a="scnew">${I("plus")}Tafel aus bestimmten Tischen</button></div></div>`,
     call: () => `<div class="card"><h2>Anrufer erkennen</h2><p class="sm mut">Die Telefonanlage meldet die Nummer des Anrufers an diese Adresse (JSON, Formular oder URL-Parameter, nur aus dem lokalen Netz):</p><div class="url">${p.hook.path ? esc(location.origin + p.hook.path) : "…"}</div><div class="li" style="border:0;margin-top:8px"><span class="gr">Nummer übernehmen, wenn der Anruf höchstens so alt ist</span>${step("scall", C.call.minutes + " min")}</div><label class="fl">Feld mit der Nummer (leer: automatisch erkennen)<input data-s="field" value="${esc(C.call.field)}" placeholder="z. B. caller.number"></label><label class="fl">Nur Anrufe an diese Nummern (mit Komma getrennt, leer: alle)<input data-s="dialed" inputmode="tel" value="${esc((C.call.dialed || []).join(", "))}" placeholder="z. B. +43 5552 000000"></label><p class="sm mut">Verglichen wird mit der angerufenen Nummer (bei UniFi Talk <b>dialed_number</b>). Interne Gespräche an andere Nummern werden dann ignoriert.</p><div class="row" style="margin-bottom:8px"><h3 class="gr" style="margin:0">Zuletzt empfangen</h3><button class="b" data-a="shook">Aktualisieren</button></div><pre class="raw">${p.hook.last ? esc(p.hook.last) : "Noch nichts"}</pre>${p.hook.last && p.hook.ignored ? '<div class="al">Nicht übernommen: Die angerufene Nummer steht nicht in der Liste.</div>' : ""}</div>${simulator(p)}`,
+    receipt: () => `<div class="card"><h2>Bondrucker</h2><p class="sm mut">Für Bondrucker im Netzwerk mit ESC/POS, zum Beispiel Epson TM-T88. Ist ein Drucker eingetragen, erscheint der Bon im Tab „Druck“.</p><label class="fl">IP-Adresse oder Name des Druckers<input data-s="rhost" value="${esc(C.receipt.host)}" placeholder="z. B. 192.168.1.50" autocapitalize="off" autocorrect="off" spellcheck="false"></label><label class="fl">Port (üblich: 9100)<input data-s="rport" inputmode="numeric" value="${C.receipt.port}"></label><label class="fl">Papier<select data-s="rcols">${opt(42, "80 mm, 42 Zeichen (Epson TM-T88)", C.receipt.cols === 42)}${opt(48, "80 mm, 48 Zeichen", C.receipt.cols === 48)}${opt(32, "58 mm, 32 Zeichen", C.receipt.cols === 32)}</select></label><label class="fl">Sortiert nach<select data-s="rorder">${opt("time", "Uhrzeit", C.receipt.order === "time")}${opt("table", "Tisch", C.receipt.order === "table")}</select></label><label class="li"><input type="checkbox" data-s="rtel" ${C.receipt.tel ? "checked" : ""}><span class="gr">Telefonnummern aufdrucken</span></label><div class="row" style="margin-top:10px"><button class="b" data-a="rtest" ${C.receipt.host && !p.S.rbusy ? "" : "disabled"}>${I("pr")}${p.S.rbusy ? "Wird gedruckt …" : "Testbon drucken"}</button></div></div><div class="card"><h2>Automatisch drucken</h2><div class="li" style="border:0"><span class="gr">Vor Beginn jeder Schicht</span>${step("rauto", C.receipt.auto ? C.receipt.auto + " min" : "Aus")}</div><p class="sm mut">Die Schichten ergeben sich aus den Öffnungszeiten. Ist der Drucker nicht erreichbar, erscheint eine Benachrichtigung in Home Assistant, und es wird bis zum Beginn der Schicht weiter versucht.</p></div>`,
     data: () => `<div class="card"><h2>Export und Import</h2><p class="sm mut">Reservierungen enthalten Namen und Telefonnummern.</p><div class="row"><button class="b" data-a="sexp" data-v="config">Tische exportieren</button><button class="b" data-a="sexp" data-v="all">Alles exportieren</button><button class="b" data-a="simp">Importieren</button><input id="file" type="file" accept=".json,application/json" data-s="file" hidden></div></div><div class="card"><h2>Datenschutz</h2><div class="li" style="border:0"><span class="gr">Vergangene Reservierungen löschen nach</span>${step("skeep", C.keep_days + " Tagen")}</div></div>`,
   };
   const cur = pages[p.S.se] ? p.S.se : "rooms";
@@ -72,6 +73,11 @@ export function settingsChange(p, el) {
     if (l.some((x) => !/^[+\d\s()/.-]*\d[+\d\s()/.-]*$/.test(x) || x.length > 30) || l.length > 20) return p.toast("Bitte nur Telefonnummern eingeben, mit Komma getrennt");
     p.config((C) => { C.call.dialed = l; });
   }
+  if (k === "rhost") { const h = v.trim(); if (!/^([A-Za-z0-9]([A-Za-z0-9._:-]{0,251}[A-Za-z0-9])?)?$/.test(h)) return p.toast("Bitte nur die IP-Adresse oder den Namen eingeben"); p.config((C) => { C.receipt.host = h; }); }
+  if (k === "rport") { if (!/^\d+$/.test(v.trim()) || +v < 1 || +v > 65535) return p.toast("Der Port ist eine Zahl zwischen 1 und 65535"); p.config((C) => { C.receipt.port = +v; }); }
+  if (k === "rcols") p.config((C) => { C.receipt.cols = +v; });
+  if (k === "rorder") { p.S.pr.border = v; p.config((C) => { C.receipt.order = v; }); }
+  if (k === "rtel") p.config((C) => { C.receipt.tel = el.checked; });
   if (k === "week") { const l = parseWeek(v); if (!l) return p.toast("Bitte so eingeben: 11:30-14:00, 17:00-22:00"); p.config((C) => { C.hours.week[+el.dataset.i] = l; }); }
   if (k === "file" && el.files[0]) importFile(p, el.files[0]);
 }
@@ -123,6 +129,13 @@ export const settingsActions = {
     if (!s.id) return;
     try { await simulate(p, "call_completed"); s.id = ""; s.msg = "Aufgelegt"; } catch (e) { s.msg = e.message; }
     p.softDraw();
+  },
+  rauto(p, v) { p.config((C) => { C.receipt.auto = near(C.receipt.auto, v, 15, 0, 240); }); },
+  async rtest(p) {
+    if (p.S.rbusy) return;
+    p.S.rbusy = true; p.draw();
+    try { await p.flushConfig(); await p.ws("receipt", { shift: "test", print: true }); p.toast("Testbon gedruckt"); } catch (e) { p.toast(e.message || "Drucken fehlgeschlagen"); }
+    p.S.rbusy = false; p.softDraw();
   },
   simp(p) { p.$("#file").click(); },
   sexp(p, v) {

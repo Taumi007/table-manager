@@ -33,5 +33,41 @@
         "name": "Nächste Reservierung"
       }
     }
+  },
+  "services": {
+    "print_receipt": {
+      "name": "Bon drucken",
+      "description": "Druckt die Reservierungen einer Schicht auf dem Bondrucker.",
+      "fields": {
+        "shift": {
+          "name": "Schicht",
+          "description": "Die nächste Schicht ergibt sich aus den Öffnungszeiten."
+        },
+        "date": {
+          "name": "Datum",
+          "description": "Gilt nicht für die nächste Schicht. Vorgabe: heute."
+        },
+        "order": {
+          "name": "Reihenfolge",
+          "description": "Vorgabe: wie im Panel eingestellt."
+        }
+      }
+    }
+  },
+  "selector": {
+    "shift": {
+      "options": {
+        "next": "Nächste Schicht",
+        "all": "Ganzer Tag",
+        "noon": "Mittag",
+        "evening": "Abend"
+      }
+    },
+    "order": {
+      "options": {
+        "time": "Uhrzeit",
+        "table": "Tisch"
+      }
+    }
   }
 }

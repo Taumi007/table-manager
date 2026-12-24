@@ -3,7 +3,7 @@ import { STYLE } from "./style.js";
 import { esc, I } from "./util.js";
 import { plan } from "./plan.js";
 import { Book, active, add, dn, hm, nowIn, samePhone, EVENING } from "./logic.js";
-import { overview, list, floor, printing, floorState } from "./view-main.js";
+import { overview, list, floor, printing, floorState, bon as receiptPaper } from "./view-main.js";
 import { settings, settingsActions, settingsChange } from "./view-settings.js";
 import { editorActions, editorChange } from "./view-editor.js";
 import { booking, bookingActions, press, startBooking } from "./view-booking.js";
@@ -19,7 +19,7 @@ class TableManagerPanel extends HTMLElement {
     super();
     this.root = this.attachShadow({ mode: "open" });
     this.root.innerHTML = `<style>${STYLE}</style><div id="app"><header></header><main></main></div><div id="ov"></div><div id="md"></div><div id="cp" role="alert"></div><div id="to" role="status"></div>`;
-    this.S = { tab: "ov", se: "rooms", room: "", d: "", q: "", range: "today", ft: null, ed: false, sel: null, froom: "", days: 14, pr: { span: "day", d: "", shift: "all", order: "time", url: "" } };
+    this.S = { tab: "ov", se: "rooms", room: "", d: "", q: "", range: "today", ft: null, ed: false, sel: null, froom: "", days: 14, pr: { span: "day", d: "", shift: "all", order: "time", url: "", out: "bon", bshift: "next", border: "", bon: null, busy: false } };
     this.B = null; // booking that is being entered
     this.M = null; // dialog
     this.pop = null; // message about a caller with a reservation
@@ -90,6 +90,7 @@ class TableManagerPanel extends HTMLElement {
     if ("call" in e) this.call = e.call ? { ...e.call, at: Date.now() - e.call.age * 1000 } : null;
     this.model();
     if ("call" in e) this.incoming();
+    this.S.pr.border ||= this.C.receipt.order;
     if (!this.S.d) { this.S.d = this.S.pr.d = this.now.d; this.S.ft = this.now.m - (this.now.m % 15); }
     this.softDraw();
   }
@@ -170,7 +171,7 @@ class TableManagerPanel extends HTMLElement {
       if (sc) [e.scrollLeft, e.scrollTop] = sc; else this.scrollToDay(S.d, false);
       e.addEventListener("scroll", () => this.followScroll(e), { passive: true });
     }
-    if (S.tab === "pr") this.loadPrint();
+    if (S.tab === "pr") { if (this.$("iframe")) this.loadPrint(); else this.loadReceipt(); }
     this.drawBooking();
     this.drawModal();
     this.drawPop();
@@ -249,6 +250,18 @@ class TableManagerPanel extends HTMLElement {
     } catch (e) { this.toast(e.message || "Vorschau nicht möglich"); }
   }
 
+  receiptArgs() { const p = this.S.pr; return { shift: p.bshift, order: p.border, ...(p.bshift === "next" ? {} : { date: p.d }) }; }
+  async loadReceipt() {
+    const args = this.receiptArgs(), key = JSON.stringify(args);
+    try {
+      const r = await this.ws("receipt", args);
+      if (this.S.tab !== "pr" || JSON.stringify(this.receiptArgs()) !== key || JSON.stringify(r) === JSON.stringify(this.S.pr.bon)) return;
+      this.S.pr.bon = r;
+      const w = this.$(".bw");
+      if (w) w.innerHTML = receiptPaper(r);
+    } catch (e) { this.toast(e.message || "Vorschau nicht möglich"); }
+  }
+
   // ------------------------------------------------------------------ events
   onClick(e) {
     if (Date.now() < this.drag.block) return;
@@ -316,6 +329,13 @@ const ACTIONS = {
   fd(p, v) { p.S.d = v === "0" ? p.now.d : add(p.S.d, +v); p.draw(); },
   prset(p, v, e) { p.S.pr[e.dataset.k] = v; p.draw(); },
   prday(p, v) { p.S.pr.d = v === "0" ? p.now.d : add(p.S.pr.d, +v); p.draw(); },
+  async bonprint(p) {
+    const o = p.S.pr;
+    if (o.busy) return;
+    o.busy = true; p.draw();
+    try { await p.ws("receipt", { ...p.receiptArgs(), print: true }); p.toast("Bon gedruckt"); } catch (e) { p.toast(e.message || "Drucken fehlgeschlagen"); }
+    o.busy = false; p.softDraw();
+  },
   print(p) {
     const app = window.webkit?.messageHandlers?.getExternalAuth || window.externalApp || window.externalAppV2;
     // the companion apps cannot print: open the page in the browser of the device

@@ -12,10 +12,9 @@ from homeassistant.components.http import KEY_HASS, HomeAssistantView
 
 from .const import ACTIVE, DOMAIN, URL_PRINT
 from .core import TableError, TableManager, get_manager
+from .receipt import DAYS, EVENING
 
-DAYS = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
 SHIFTS = {"all": "", "noon": " · Mittag", "evening": " · Abend"}
-EVENING = 16 * 60
 
 CSS = """
 *{box-sizing:border-box}body{margin:0;padding:24px;background:#fff;color:#111;font:14px/1.4 Roboto,system-ui,sans-serif}

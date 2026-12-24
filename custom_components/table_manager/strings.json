@@ -33,5 +33,41 @@
         "name": "Next reservation"
       }
     }
+  },
+  "services": {
+    "print_receipt": {
+      "name": "Print receipt",
+      "description": "Prints the reservations of a shift on the receipt printer.",
+      "fields": {
+        "shift": {
+          "name": "Shift",
+          "description": "The next shift follows from the opening hours."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Not used for the next shift. Default: today."
+        },
+        "order": {
+          "name": "Order",
+          "description": "Default: as set in the panel."
+        }
+      }
+    }
+  },
+  "selector": {
+    "shift": {
+      "options": {
+        "next": "Next shift",
+        "all": "Whole day",
+        "noon": "Noon",
+        "evening": "Evening"
+      }
+    },
+    "order": {
+      "options": {
+        "time": "Time",
+        "table": "Table"
+      }
+    }
   }
 }

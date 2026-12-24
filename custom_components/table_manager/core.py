@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 import logging
@@ -11,13 +12,14 @@ from uuid import uuid4
 
 import voluptuous as vol
 
+from homeassistant.components import persistent_notification
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import engine
+from . import engine, printer, receipt
 from .const import ACTIVE, DOMAIN, EVENT_CALL, EVENT_STATUS, HOURS_DAYS, STORAGE_KEY, STORAGE_VERSION
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,6 +46,8 @@ class TableManager:
         self.last_webhook: str | None = None
         self.last_ignored = False  # last webhook was a call to another number
         self._last_call_id: str | None = None
+        self._printed = ""  # shift that was printed automatically
+        self._print_lock = asyncio.Lock()
         self._hours_at = 0.0
         self._listeners: set[Callable[[set[str]], None]] = set()
         self._unsub: list[CALLBACK_TYPE] = []
@@ -53,10 +57,12 @@ class TableManager:
         if data:
             self.config = engine.validate_config(data["config"])
             self.reservations = {r["id"]: r for r in data["reservations"]}
+            self._printed = data.get("printed", "")
         else:
             self.config = engine.default_config()
         self._prune()
         self._unsub.append(async_track_time_interval(self.hass, self._async_tick, timedelta(minutes=10)))
+        self._unsub.append(async_track_time_change(self.hass, self._async_auto_print, second=0))
 
     async def async_unload(self) -> None:
         for unsub in self._unsub:
@@ -64,7 +70,7 @@ class TableManager:
         await self._store.async_save(self._data())
 
     def _data(self) -> dict[str, Any]:
-        return {"config": self.config, "reservations": list(self.reservations.values())}
+        return {"config": self.config, "reservations": list(self.reservations.values()), "printed": self._printed}
 
     # -------------------------------------------------------------- listeners
     @callback
@@ -178,6 +184,9 @@ class TableManager:
             if res["st"] in ACTIVE and res["d"] >= today and any(tid not in tables for tid in res["t"]):
                 raise TableError("in_use", "Ein Tisch mit kommenden Reservierungen kann nicht entfernt werden")
         cfg["rev"] = self.config.get("rev", 0) + 1
+        if cfg["receipt"]["auto"] != self.config["receipt"]["auto"]:
+            # changing the time must not print at once: it counts from the next shift on
+            self._printed = receipt.shift_key(receipt.due(self.hours["days"], dt_util.now(), cfg["receipt"]["auto"])) or self._printed
         self.config = cfg
 
     # -------------------------------------------------------------- opening hours
@@ -218,6 +227,52 @@ class TableManager:
         if new != self.hours:
             self.hours = new
             self._notify("hours")
+
+    # -------------------------------------------------------------- receipt
+    def receipt(self, shift: str = "next", day: str | None = None, order: str | None = None) -> list[receipt.Line]:
+        """Lines of the receipt; the next shift follows from the opening hours."""
+        now = dt_util.now()
+        part = receipt.next_shift(self.hours["days"], now) if shift == "next" else receipt.half_day(day or now.date().isoformat(), shift)
+        return self._receipt(part, order)
+
+    def _receipt(self, shift: dict[str, Any], order: str | None = None) -> list[receipt.Line]:
+        return receipt.build(self.config, list(self.reservations.values()), shift, order or self.config["receipt"]["order"], dt_util.now())
+
+    async def async_print(self, lines: list[receipt.Line]) -> None:
+        """Send lines to the receipt printer."""
+        cfg = self.config["receipt"]
+        if not cfg["host"]:
+            raise TableError("printer", "In den Einstellungen ist kein Bondrucker eingetragen")
+        async with self._print_lock:  # the printer accepts one connection at a time
+            try:
+                await printer.async_send(cfg["host"], cfg["port"], receipt.escpos(lines, cfg["cols"]))
+            except printer.PrinterError as err:
+                raise TableError("unconfirmed" if err.sent else "printer", str(err)) from err
+
+    async def _async_auto_print(self, _now: datetime) -> None:
+        """Print shortly before a shift opens; retried every minute while the printer cannot be reached."""
+        cfg = self.config["receipt"]
+        if not cfg["auto"] or not cfg["host"] or self._print_lock.locked():
+            return
+        shift = receipt.due(self.hours["days"], dt_util.now(), cfg["auto"])
+        key = receipt.shift_key(shift)
+        if not shift or key == self._printed:
+            return
+        note = f"{DOMAIN}_receipt"
+        try:
+            await self.async_print(self._receipt(shift))
+        except TableError as err:
+            _LOGGER.warning("Receipt not printed: %s", err)
+            retry = err.code == "printer"
+            persistent_notification.async_create(
+                self.hass, f"{err}." + (" Bis zum Beginn der Schicht wird es jede Minute wieder versucht." if retry else ""),
+                "Reservierungen nicht gedruckt", note)
+            if retry:
+                return
+        else:
+            persistent_notification.async_dismiss(self.hass, note)
+        self._printed = key
+        self._save()
 
     # -------------------------------------------------------------- phone
     @callback

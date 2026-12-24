@@ -1,0 +1,17 @@
+print_receipt:
+  fields:
+    shift:
+      default: next
+      selector:
+        select:
+          translation_key: shift
+          options: ["next", "all", "noon", "evening"]
+    date:
+      selector:
+        date:
+    order:
+      default: time
+      selector:
+        select:
+          translation_key: order
+          options: ["time", "table"]

@@ -16,7 +16,7 @@ SIZE = vol.All(vol.Coerce(float), vol.Range(min=20, max=20000))
 NAME = vol.All(str, vol.Strip, vol.Length(min=1, max=60))
 
 
-def _date(value: Any) -> str:
+def valid_date(value: Any) -> str:
     if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         raise vol.Invalid("invalid date")
     try:
@@ -34,7 +34,7 @@ INTERVAL = vol.ExactSequence([_int(0, 1440), _int(0, 2880)])
 
 RESERVATION = vol.Schema({
     vol.Optional("id"): ID,
-    vol.Required("d"): _date,
+    vol.Required("d"): valid_date,
     vol.Required("m"): _int(0, 1439),
     vol.Required("dur"): _int(5, 1440),
     vol.Required("p"): _int(1, 999),
@@ -86,6 +86,15 @@ CONFIG = vol.Schema({
         vol.Optional("field", default=""): vol.All(str, vol.Strip, vol.Length(max=100)),
         # only calls to these numbers count; empty: all calls
         vol.Optional("dialed", default=list): vol.All([vol.All(str, vol.Strip, vol.Match(r"^[+\d\s()/.\-]*\d[+\d\s()/.\-]*$"), vol.Length(max=30))], vol.Length(max=20)),
+    }, extra=vol.REMOVE_EXTRA),
+    # receipt printer (ESC/POS over the network); auto: minutes before a shift opens, 0 is off
+    vol.Optional("receipt", default=dict): vol.Schema({
+        vol.Optional("host", default=""): vol.All(str, vol.Strip, vol.Match(r"^([A-Za-z0-9]([A-Za-z0-9._:-]{0,251}[A-Za-z0-9])?)?$")),
+        vol.Optional("port", default=9100): _int(1, 65535),
+        vol.Optional("cols", default=42): vol.All(vol.Coerce(int), vol.In([32, 42, 48])),
+        vol.Optional("tel", default=False): bool,
+        vol.Optional("order", default="time"): vol.In(["time", "table"]),
+        vol.Optional("auto", default=0): _int(0, 240),
     }, extra=vol.REMOVE_EXTRA),
     vol.Optional("keep_days", default=90): _int(1, 3650),
 }, extra=vol.REMOVE_EXTRA)

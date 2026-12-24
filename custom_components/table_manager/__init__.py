@@ -4,19 +4,22 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import voluptuous as vol
+
 from homeassistant.components import frontend, panel_custom, webhook
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from . import caller, websocket
 from .const import CONF_TITLE, DEFAULT_TITLE, DOMAIN, PANEL_ELEMENT, PANEL_URL, URL_STATIC
-from .core import TableManager
+from .core import TableManager, get_manager
 from .printing import PrintView
+from .receipt import SHIFTS
 
 PLATFORMS = [Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -30,6 +33,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(PrintView())
     await hass.http.async_register_static_paths([
         StaticPathConfig(URL_STATIC, str(Path(__file__).parent / "frontend"), True)])
+
+    async def _print(call: ServiceCall) -> None:
+        tm = get_manager(hass)
+        day = call.data.get("date")
+        await tm.async_print(tm.receipt(call.data["shift"], day and day.isoformat(), call.data.get("order")))
+
+    hass.services.async_register(DOMAIN, "print_receipt", _print, vol.Schema({
+        vol.Optional("shift", default="next"): vol.In(SHIFTS), vol.Optional("date"): cv.date,
+        vol.Optional("order"): vol.In(["time", "table"])}))
     return True
 
 

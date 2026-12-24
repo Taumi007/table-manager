@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 import json
 from unittest.mock import patch
 
@@ -6,8 +6,10 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events, async_capture_events
 
 from custom_components.table_manager.const import DOMAIN
+from custom_components.table_manager.printer import PrinterError
 from homeassistant import config_entries
 from homeassistant.core import SupportsResponse
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
@@ -206,3 +208,75 @@ async def test_storage_and_reload(hass, entry, ws, hass_storage):
     await ws("save", reservations=[booking(), booking(d="2020-01-01", name="Alt")])
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert [r["name"] for r in entry.runtime_data.reservations.values()] == ["Gast 1"]
+
+
+async def test_receipt_preview(hass, entry, ws):
+    tm = entry.runtime_data
+    assert (await ws("save", reservations=[booking()]))["success"]
+    assert (await ws("receipt", print=True))["error"]["code"] == "printer"
+    assert (await ws("receipt", shift="test"))["success"]
+    bad = {**tm.config, "receipt": {**tm.config["receipt"], "host": "http://x/"}}
+    assert not (await ws("config", config=bad))["success"]
+    preview = (await ws("receipt", shift="evening", date=booking()["d"]))["result"]
+    assert ["b", "Gast 1"] in preview["lines"] and preview["cols"] == 42
+
+
+async def test_receipt(hass, entry, hass_storage, freezer):
+    tm = entry.runtime_data
+    zone = dt_util.get_time_zone("Europe/Vienna")
+    await hass.config.async_set_time_zone("Europe/Vienna")
+
+    def at(hour, minute):
+        freezer.move_to(datetime(2030, 1, 10, hour, minute, tzinfo=zone))
+
+    at(9, 0)
+    await tm.async_refresh_hours()
+    tm.save_reservation(booking(d="2030-01-10"))
+    sent, fail = [], None
+
+    async def send(host, port, data):
+        if fail:
+            raise fail
+        sent.append(data)
+
+    with patch("custom_components.table_manager.printer.async_send", send):
+        # set while the next shift is already due: starts with the one after it
+        at(11, 0)
+        config = {**tm.config, "receipt": {**tm.config["receipt"], "host": "printer.local", "auto": 45}}
+        await tm.async_save_config(config)
+        await tm._async_auto_print(None)
+        assert not sent
+        at(16, 14)
+        await tm._async_auto_print(None)
+        assert not sent
+        at(16, 15)
+        fail = PrinterError("aus")
+        await tm._async_auto_print(None)
+        assert len(async_get_notifications(hass)) == 1
+        fail = None
+        at(16, 16)
+        await tm._async_auto_print(None)
+        await tm._async_auto_print(None)
+        assert len(sent) == 1 and b"Gast 1" in sent[0]
+        assert not async_get_notifications(hass)
+        assert await hass.config_entries.async_reload(entry.entry_id)  # not again after a restart
+        await entry.runtime_data.async_refresh_hours()
+        await entry.runtime_data._async_auto_print(None)
+        assert len(sent) == 1
+        await hass.services.async_call(DOMAIN, "print_receipt", {"shift": "noon", "date": "2030-01-11"}, blocking=True)
+        assert len(sent) == 2 and b"Keine Reservierungen" in sent[1]
+        # something may be on paper already: no second try
+        at(16, 20)
+        entry.runtime_data._printed = ""
+        fail = PrinterError("unklar", True)
+        await entry.runtime_data._async_auto_print(None)
+        fail = None
+        await entry.runtime_data._async_auto_print(None)
+        assert len(sent) == 2 and len(async_get_notifications(hass)) == 1
+        fail = PrinterError("aus")
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(DOMAIN, "print_receipt", {}, blocking=True)
+
+
+def async_get_notifications(hass):
+    return hass.data.get("persistent_notification", {})

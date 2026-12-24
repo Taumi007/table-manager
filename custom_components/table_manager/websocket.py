@@ -15,11 +15,13 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, VERSION
 from .core import TableError, TableManager, get_manager
+from .engine import valid_date
+from .receipt import SHIFTS, test_lines
 
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
-    for handler in (ws_subscribe, ws_save, ws_delete, ws_clear_call, ws_config, ws_import, ws_webhook):
+    for handler in (ws_subscribe, ws_save, ws_delete, ws_clear_call, ws_config, ws_import, ws_webhook, ws_receipt):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -125,3 +127,24 @@ async def ws_webhook(hass, connection, msg) -> None:
     tm = get_manager(hass)
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     connection.send_result(msg["id"], {"path": webhook.async_generate_path(entry.data["webhook_id"]), "last": tm.last_webhook, "ignored": tm.last_ignored})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/receipt",
+    vol.Optional("shift", default="next"): vol.In([*SHIFTS, "test"]),
+    vol.Optional("date"): valid_date,
+    vol.Optional("order"): vol.In(["time", "table"]),
+    vol.Optional("print", default=False): bool,
+})
+@websocket_api.async_response
+@_errors
+async def ws_receipt(hass, connection, msg) -> None:
+    """Preview of the receipt; with print it is printed, too."""
+    tm = get_manager(hass)
+    if msg["shift"] == "test":
+        lines = test_lines(tm.config["receipt"]["cols"])
+    else:
+        lines = tm.receipt(msg["shift"], msg.get("date"), msg.get("order"))
+    if msg["print"]:
+        await tm.async_print(lines)
+    connection.send_result(msg["id"], {"lines": lines, "cols": tm.config["receipt"]["cols"]})

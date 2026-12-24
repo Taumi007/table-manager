@@ -9,7 +9,7 @@ Tischreservierungen in Home Assistant, gemacht für ein Tablet an der Theke.
 - **Grundriss:** Räume, Bereiche und Tische mit Editor und Zeitregler.
 - **Öffnungszeiten** aus einem Kalender oder als eigene Wochenzeiten, mit Warnung außerhalb.
 - **Anrufererkennung:** Die Telefonanlage meldet die Nummer per Webhook.
-- **Druck** der Reservierungen für Tag oder Woche.
+- **Druck** der Reservierungen für Tag oder Woche, auf Wunsch als Bon für die nächste Schicht.
 
 ## Installation
 
@@ -28,6 +28,12 @@ curl -X POST -H "Content-Type: application/json" -d '{"caller_number": "+43 660 
 ```
 
 Meldet die Telefonanlage auch das Ende eines Anrufs (z. B. `call_completed`), wird das erkannt. Bei UniFi Talk den Webhook mit POST anlegen. Damit interne Gespräche nicht stören, lassen sich die angerufenen Nummern (`dialed_number`) festlegen, bei denen reagiert wird. Hat der Anrufer eine offene Reservierung, erscheint im Panel eine Meldung, aus der sie sich direkt öffnen und ändern lässt. Mit dem Testanruf in den Einstellungen lässt sich alles ohne Telefon ausprobieren.
+
+## Bondrucker
+
+In den Einstellungen des Panels lässt sich ein Bondrucker im Netzwerk eintragen (ESC/POS über Port 9100, zum Beispiel Epson TM-T88V). Danach gibt es im Tab „Druck“ den Bon mit Vorschau. Auf Wunsch wird er vor jeder Schicht automatisch gedruckt. Telefonnummern stehen nur darauf, wenn das eingeschaltet ist.
+
+Für Taster und Automationen gibt es die Aktion `table_manager.print_receipt` (`shift`: `next`, `all`, `noon`, `evening`; dazu `date` und `order`).
 
 ## Automationen
 
